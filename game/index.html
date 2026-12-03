@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Emberfall Colony — a colony sim</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b1f; font-family: Georgia, 'Times New Roman', serif; color: #2c2417; }
+  #app { width: 1280px; height: 720px; margin: 0 auto; background: #f3ead3; display: flex; flex-direction: column; }
+  #topbar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #3a5a3c; color: #fff; }
+  #topbar h1 { font-size: 20px; margin: 0; white-space: nowrap; }
+  #clock { font-size: 15px; font-weight: bold; white-space: nowrap; }
+  #score { font-size: 15px; white-space: nowrap; color: #ffd54a; }
+  #resources { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; flex: 1; }
+  .res { background: rgba(255,255,255,0.15); border-radius: 8px; padding: 1px 6px; white-space: nowrap; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #mapwrap { position: relative; width: 832px; height: 624px; flex: none; }
+  #map { width: 832px; height: 624px; display: block; cursor: crosshair; }
+  #eventbanner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 560px; background: #fff8e1; border: 2px solid #b58900; border-radius: 10px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.4); z-index: 5; }
+  #event-title { font-size: 18px; font-weight: bold; }
+  #event-desc { font-size: 14px; }
+  #event-dismiss { float: right; cursor: pointer; }
+  #message { position: absolute; bottom: 10px; left: 10px; background: #333; color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 13px; z-index: 5; }
+  #sidebar { flex: 1; padding: 8px 10px; overflow-y: auto; background: #e9dcc0; border-left: 3px solid #3a5a3c; }
+  #sidebar h2 { font-size: 14px; margin: 6px 0 4px; text-transform: uppercase; letter-spacing: 1px; color: #3a5a3c; }
+  #indicators { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; font-size: 13px; }
+  #indicators div { background: #fff8e1; border-radius: 6px; padding: 4px 6px; }
+  #controls { display: flex; flex-wrap: wrap; gap: 4px; }
+  button { font-family: inherit; font-size: 13px; padding: 5px 9px; border-radius: 7px; border: 1px solid #8a7a5a; background: #fff; cursor: pointer; }
+  button:hover { background: #ffe9a8; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  #buildmenu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .bld { text-align: left; padding: 4px 6px; font-size: 12px; line-height: 1.25; }
+  .bld .ic { font-size: 16px; margin-right: 4px; }
+  .bld .nm { font-weight: bold; }
+  .bld .cs { display: block; color: #6a5a3a; font-size: 11px; }
+  .bld.sel { background: #ffd54a; border-color: #b58900; }
+  .bld.poor { opacity: 0.55; }
+  #buildpanel { display: none; }
+  #buildpanel.open { display: block; }
+  #objectives { list-style: none; margin: 4px 0; padding: 0; font-size: 13px; }
+  #objectives li.done { color: #2e7d32; }
+  #log { font-size: 12px; line-height: 1.4; background: #fff8e1; border-radius: 6px; padding: 6px; max-height: 110px; overflow: hidden; }
+  .modal { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: 640px; max-height: 560px; overflow-y: auto; background: #fffdf4; border: 3px solid #3a5a3c; border-radius: 12px; padding: 14px 18px; z-index: 20; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+  .modal h2 { margin: 0 0 8px; }
+  .modal .close { float: right; cursor: pointer; font-size: 18px; }
+  .tech { border: 1px solid #cbbd97; border-radius: 8px; padding: 8px; margin: 6px 0; background: #fff; }
+  .tech.done { background: #e8f5e9; }
+  .tech.locked { opacity: 0.55; }
+  .t-head { display: flex; justify-content: space-between; font-weight: bold; }
+  .t-desc { font-size: 13px; margin: 3px 0 6px; }
+  .trade-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #e0d4b4; font-size: 14px; }
+  .col-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 1px solid #e0d4b4; font-size: 14px; }
+  .col-name { font-weight: bold; min-width: 90px; }
+  .overlay { position: absolute; inset: 0; background: rgba(20, 35, 22, 0.88); color: #fff; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; }
+  .overlay h1 { font-size: 52px; margin: 0 0 6px; color: #ffd54a; }
+  .overlay h2 { font-size: 22px; font-weight: normal; margin: 0 0 16px; }
+  .overlay p { font-size: 15px; max-width: 640px; line-height: 1.5; }
+  .overlay button { font-size: 18px; padding: 10px 26px; margin-top: 10px; }
+  .overlay .keys { font-size: 13px; color: #cfe3c8; }
+  .hidden { display: none !important; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <h1>🏰 Emberfall Colony</h1>
+    <span id="clock">Day 1 · Spring 1/10 · 06:00 ☀️</span>
+    <span id="score">Score 0</span>
+    <div id="resources"></div>
+  </div>
+  <div id="main">
+    <div id="mapwrap">
+      <canvas id="map" width="832" height="624" aria-label="Emberfall Colony settlement map"></canvas>
+      <div id="eventbanner" class="hidden"><span id="event-dismiss" title="Dismiss">✕</span><div id="event-title"></div><div id="event-desc"></div></div>
+      <div id="message" class="hidden"></div>
+      <div id="titlescreen" class="overlay">
+        <h1>🏰 Emberfall Colony</h1>
+        <h2>Found a settlement. Feed it. Grow it. Survive the winter.</h2>
+        <p>Fourteen colonists, a patch of pinewood and a river — that is all you start with. Build farms, lumber camps, mines and schools, research new ways to live, trade with passing caravans, and keep everyone fed when the snow comes.</p>
+        <button id="btn-start">▶ Found the Colony</button>
+        <p class="keys">Mouse: click a building, then click a tile to place it · Click a colonist to see them · Space: pause · 1: speed · B: build menu · R: research · T: trade · Esc: close</p>
+      </div>
+      <div id="overscreen" class="overlay hidden">
+        <h1 id="over-title"></h1>
+        <p id="over-text"></p>
+        <button id="btn-restart">↻ Play Again</button>
+        <button id="btn-title">🏠 Title Screen</button>
+      </div>
+      <div id="modal-research" class="modal hidden"><span class="close" data-close>✕</span><h2>🔬 Research Tree</h2><p id="research-points"></p><div id="research-list"></div></div>
+      <div id="modal-trade" class="modal hidden"><span class="close" data-close>✕</span><h2>🐫 Trade</h2><p id="trade-gold"></p><div id="trade-list"></div></div>
+      <div id="modal-colonists" class="modal hidden"><span class="close" data-close>✕</span><h2>👥 Colonists</h2><p id="colonist-count"></p><div id="colonist-list"></div></div>
+      <div id="modal-stats" class="modal hidden"><span class="close" data-close>✕</span><div id="stats-body"></div></div>
+      <div id="modal-help" class="modal hidden"><span class="close" data-close>✕</span><h2>❓ How to Play</h2>
+        <p><b>Goal:</b> grow Emberfall to score 5000. Complete the objectives in the sidebar.</p>
+        <p><b>Build:</b> open the build menu (B), pick a building, click a tile. Farms need meadow or rich soil, lumber camps need pinewood, quarries and mines need rocky ground.</p>
+        <p><b>Work:</b> colonists walk to the building matching their job. Change jobs in the Colonists panel.</p>
+        <p><b>Seasons:</b> each season lasts 10 days. Farms grow nothing in winter and everyone eats more — stockpile food in autumn!</p>
+        <p><b>Research:</b> schools earn research points. Spend them in the Research panel.</p>
+        <p><b>Trade:</b> a traveling merchant visits sometimes; a Market lets you trade any time.</p>
+        <p><b>Save:</b> your colony auto-saves to this browser with the Save button (localStorage).</p>
+      </div>
+    </div>
+    <div id="sidebar">
+      <h2>📊 Colony</h2>
+      <div id="indicators">
+        <div>👥 Pop <b id="ind-pop"></b></div>
+        <div>😊 Happy <b id="ind-happy"></b></div>
+        <div>❤️ Health <b id="ind-health"></b></div>
+        <div>🌾 Food <b id="ind-food"></b></div>
+        <div>🔬 Research <b id="ind-research"></b></div>
+        <div>🪙 Gold <b id="ind-gold"></b></div>
+      </div>
+      <h2>🎮 Controls</h2>
+      <div id="controls">
+        <button id="btn-pause">⏸ Pause</button>
+        <button id="btn-speed">Speed 1×</button>
+        <button id="btn-save">💾 Save</button>
+        <button id="btn-load">📂 Load</button>
+        <button id="btn-research">🔬 Research</button>
+        <button id="btn-trade">🐫 Trade</button>
+        <button id="btn-colonists">👥 Colonists</button>
+        <button id="btn-stats">📊 Stats</button>
+        <button id="btn-help">❓ Help</button>
+      </div>
+      <h2>🏗️ Build <span style="font-size:11px">(press B)</span></h2>
+      <div id="buildpanel"><div id="buildmenu"></div></div>
+      <h2>🎯 Objectives</h2>
+      <ul id="objectives"></ul>
+      <h2>📜 Chronicle</h2>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
